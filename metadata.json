@@ -1,0 +1,6 @@
+{
+  "name": "JuegoLimpio",
+  "description": "Protección integral en el deporte base y escolar: canal seguro para racismo, machismo, drogas, robos y violencia.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
