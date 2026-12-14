@@ -45,65 +45,75 @@ export default function Compartir() {
   const [customBaseUrl, setCustomBaseUrl] = useState(() => window.location.origin);
 
   const destino = DESTINOS.find((d) => d.id === selectedId) || DESTINOS[0];
-  const cleanBase = (customBaseUrl || window.location.origin).replace(/\/+$/, '');
+  const cleanBase = (customBaseUrl || window.location.origin).trim().replace(/\/+$/, '');
   const targetUrl = `${cleanBase}/${destino.hash}`;
 
   return (
     <Page title="Compartir por QR" back>
-      <div className="chip">
-        <QrCode size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-        COMPARTIR Y CARTELERÍA
+      <div className="no-print">
+        <div className="kicker">
+          <QrCode size={13} aria-hidden="true" /> Compartir y cartelería
+        </div>
+        <h1 className="page-title">Compartir JuegoLimpio por QR</h1>
+        <p className="page-desc">
+          Genera un código QR listo para escanear desde otro móvil o imprimir como cartel en
+          vestuarios y gradas.
+        </p>
+
+        <PWAInstallButton />
       </div>
-      <h1 className="page-title">Compartir JuegoLimpio por QR</h1>
-      <p className="page-desc">
-        Genera un código QR listo para escanear desde otro móvil o imprimir como cartel en
-        vestuarios y gradas.
-      </p>
 
-      <PWAInstallButton />
+      <div className="desktop-grid-2">
+        <div className="no-print">
+          <label className="field-label">¿Qué pantalla abrirá el QR?</label>
+          <div className="option-list">
+            {DESTINOS.map((d) => (
+              <button
+                key={d.id}
+                type="button"
+                className={selectedId === d.id ? 'selected' : ''}
+                onClick={() => setSelectedId(d.id)}
+              >
+                <div style={{ fontWeight: 700 }}>{d.label}</div>
+                <div style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 2 }}>{d.desc}</div>
+              </button>
+            ))}
+          </div>
 
-      <label className="field-label">¿Qué pantalla abrirá el QR?</label>
-      <div className="option-list">
-        {DESTINOS.map((d) => (
-          <button
-            key={d.id}
-            type="button"
-            className={selectedId === d.id ? 'selected' : ''}
-            onClick={() => setSelectedId(d.id)}
-          >
-            <div style={{ fontWeight: 700 }}>{d.label}</div>
-            <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 2 }}>{d.desc}</div>
+          <label htmlFor="public-url-input" className="field-label">
+            URL pública de la app (editable si usas tu propio dominio)
+          </label>
+          <input
+            id="public-url-input"
+            type="text"
+            value={customBaseUrl}
+            onChange={(e) => setCustomBaseUrl(e.target.value)}
+            placeholder="https://..."
+          />
+
+          <button type="button" className="btn secondary" style={{ marginBottom: 14 }} onClick={() => window.print()}>
+            <Printer size={16} aria-hidden="true" /> Imprimir cartel con QR
           </button>
-        ))}
-      </div>
 
-      <QrShareCard
-        url={targetUrl}
-        label={destino.label}
-        filename={destino.filename}
-      />
+          <div className="card">
+            <div className="card-title"><Smartphone size={18} aria-hidden="true" /> Instalar en Android o crear APK</div>
+            <div className="card-sub">
+              <strong>En el móvil:</strong> abre el enlace público en Chrome y pulsa{' '}
+              <em>Instalar aplicación</em> para tener JuegoLimpio en tu pantalla de inicio.
+              <br /><br />
+              <strong>Archivo .apk instalable:</strong> la app cumple todos los requisitos PWA
+              (manifiesto, iconos y modo offline). Puedes generar el paquete <code>.apk</code> en
+              1 minuto pegando tu enlace público en <strong>pwabuilder.com</strong>.
+            </div>
+          </div>
+        </div>
 
-      <label className="field-label">URL pública de la app (editable si usas tu propio enlace compartido)</label>
-      <input
-        type="text"
-        value={customBaseUrl}
-        onChange={(e) => setCustomBaseUrl(e.target.value)}
-        placeholder="https://..."
-      />
-
-      <button type="button" className="btn secondary" style={{ marginBottom: 14 }} onClick={() => window.print()}>
-        <Printer size={16} /> Imprimir cartel con QR
-      </button>
-
-      <div className="card">
-        <div className="card-title"><Smartphone size={18} /> Instalar en Android o crear APK</div>
-        <div className="card-sub">
-          <strong>En el móvil:</strong> abre el enlace público en Chrome y pulsa{' '}
-          <em>Instalar aplicación</em> para tener JuegoLimpio como app en tu pantalla de inicio.
-          <br /><br />
-          <strong>Archivo .apk instalable:</strong> la app ya cumple todos los requisitos PWA
-          (manifiesto, iconos y modo offline). Puedes generar el paquete <code>.apk</code> en
-          1 minuto pegando tu enlace público en <strong>pwabuilder.com</strong>.
+        <div>
+          <QrShareCard
+            url={targetUrl}
+            label={destino.label}
+            filename={destino.filename}
+          />
         </div>
       </div>
     </Page>

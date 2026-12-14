@@ -3,15 +3,15 @@ import { Page } from '../components/Shell';
 
 export default function LegalDatos() {
   return (
-    <Page title="Protección de datos" back>
-      <div className="chip">RGPD · LOPDGDD</div>
+    <Page title="Protección de datos" back narrow>
+      <div className="kicker">RGPD · LOPDGDD</div>
       <h1 className="page-title">Cláusula informativa de protección de datos</h1>
       <p className="page-desc">
         Texto legal mostrado antes de enviar un reporte o al registrar un club.
       </p>
 
       <div className="card">
-        <div className="card-title"><FileLock2 size={18} /> Responsable del tratamiento</div>
+        <div className="card-title"><FileLock2 size={18} aria-hidden="true" /> Responsable del tratamiento</div>
         <div className="card-sub">
           El Club / Centro Educativo / Entidad Gestora, actuando a través de su Delegado/a de
           Protección del Menor.
@@ -37,12 +37,14 @@ export default function LegalDatos() {
       </div>
 
       <div className="banner privacy">
-        <Lock size={16} />
-        Garantías para menores: los reportes emitidos por menores de 14 años se tramitan bajo el
-        principio del interés superior del menor, restringiendo el acceso exclusivamente al
-        Delegado/a de Protección. Queda prohibida la difusión pública de imágenes o audios donde
-        aparezcan menores identificables; todo archivo multimedia se cifra y custodia solo como
-        prueba pericial o disciplinaria.
+        <Lock size={16} aria-hidden="true" />
+        <span>
+          Garantías para menores: los reportes emitidos por menores de 14 años se tramitan bajo el
+          principio del interés superior del menor, restringiendo el acceso exclusivamente al
+          Delegado/a de Protección. Queda prohibida la difusión pública de imágenes o audios donde
+          aparezcan menores identificables; todo archivo multimedia se custodia solo como prueba
+          pericial o disciplinaria.
+        </span>
       </div>
 
       <div className="card">

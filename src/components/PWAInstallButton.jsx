@@ -1,10 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Download, Smartphone, WifiOff } from 'lucide-react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 
 export function PWAInstallButton({ compact = false }) {
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+
+  useEffect(() => {
+    if (!showIOSGuide) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') setShowIOSGuide(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showIOSGuide]);
 
   if (isInstalled) {
     return null;
@@ -15,27 +24,15 @@ export function PWAInstallButton({ compact = false }) {
       <button
         type="button"
         onClick={install}
-        className={compact ? undefined : 'btn'}
+        className={compact ? 'topbar-icon-btn no-print' : 'btn no-print'}
         style={
           compact
-            ? {
-                background: 'var(--accent)',
-                color: 'white',
-                border: 'none',
-                borderRadius: 8,
-                padding: '6px 10px',
-                fontSize: 12,
-                fontWeight: 700,
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 4,
-                cursor: 'pointer',
-              }
-            : { marginBottom: 14, background: 'var(--accent)' }
+            ? { background: 'var(--accent)', borderColor: 'var(--accent)' }
+            : { marginBottom: 14, background: 'var(--accent)', borderColor: 'var(--accent)' }
         }
       >
-        <Download size={compact ? 14 : 16} />
-        {compact ? 'Instalar' : 'Instalar JuegoLimpio en este dispositivo'}
+        <Download size={compact ? 14 : 16} aria-hidden="true" />
+        <span>{compact ? 'Instalar' : 'Instalar JuegoLimpio en este dispositivo'}</span>
       </button>
     );
   }
@@ -46,31 +43,18 @@ export function PWAInstallButton({ compact = false }) {
         <button
           type="button"
           onClick={() => setShowIOSGuide(true)}
-          className={compact ? undefined : 'btn secondary'}
-          style={
-            compact
-              ? {
-                  background: 'rgba(255,255,255,0.15)',
-                  color: 'white',
-                  border: '1px solid rgba(255,255,255,0.3)',
-                  borderRadius: 8,
-                  padding: '6px 8px',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  cursor: 'pointer',
-                }
-              : { marginBottom: 14 }
-          }
+          className={compact ? 'topbar-icon-btn no-print' : 'btn secondary no-print'}
+          style={compact ? undefined : { marginBottom: 14 }}
         >
-          <Smartphone size={compact ? 14 : 16} />
-          {compact ? 'Instalar' : 'Instalar en iPhone / iPad'}
+          <Smartphone size={compact ? 14 : 16} aria-hidden="true" />
+          <span>{compact ? 'Instalar' : 'Instalar en iPhone / iPad'}</span>
         </button>
 
         {showIOSGuide && (
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ios-install-title"
             style={{
               position: 'fixed',
               inset: 0,
@@ -78,12 +62,19 @@ export function PWAInstallButton({ compact = false }) {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: 'rgba(0,0,0,0.5)',
+              background: 'rgba(15, 23, 42, 0.55)',
               padding: 16,
             }}
+            onClick={() => setShowIOSGuide(false)}
           >
-            <div className="card" style={{ maxWidth: 360, width: '100%', marginBottom: 0 }}>
-              <div className="card-title">Instalar en iPhone / iPad</div>
+            <div
+              className="card"
+              style={{ maxWidth: 380, width: '100%', marginBottom: 0 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div id="ios-install-title" className="card-title">
+                Instalar en iPhone / iPad
+              </div>
               <p className="card-sub" style={{ marginTop: 8, marginBottom: 16 }}>
                 1. Pulsa el botón <strong>Compartir</strong> en la barra inferior de Safari.
                 <br />
@@ -113,13 +104,16 @@ export function OfflineIndicator() {
 
   return (
     <div
-      className="banner privacy"
+      role="status"
+      className="banner privacy no-print"
       style={{
-        margin: '10px 18px 0',
-        fontSize: 12,
+        maxWidth: 1048,
+        width: 'calc(100% - 32px)',
+        margin: '12px auto 0',
+        fontSize: 12.5,
       }}
     >
-      <WifiOff size={15} />
+      <WifiOff size={15} aria-hidden="true" />
       <span>Sin conexión — Estás usando la versión guardada en el dispositivo.</span>
     </div>
   );

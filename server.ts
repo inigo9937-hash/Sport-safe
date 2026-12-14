@@ -13,10 +13,10 @@ interface LocationStamp {
 interface Incidente {
   id: string;
   codigo: string;
-  categoria: string;
+  categoria: 'racismo' | 'machismo' | 'drogas' | 'violencia';
   instalacion: string;
   deporte: string | null;
-  momento: string;
+  momento: 'antes' | 'durante' | 'despues' | 'redes';
   tipo: string;
   detalle: string;
   reportado_por: string;
@@ -24,6 +24,8 @@ interface Incidente {
   location: LocationStamp | null;
   evidencia: string | null;
   estado: 'activo' | 'cerrado';
+  notasResolucion?: string | null;
+  cerrado_at?: string | null;
   created_at: string;
 }
 
@@ -47,18 +49,59 @@ interface Evaluacion {
   created_at: string;
 }
 
+interface ClubConfig {
+  nombre: string;
+  delegado: string;
+  delegadoTelefono: string;
+  delegadoEmail: string;
+  campoNombre: string;
+  campoTelefono: string;
+  campoEmail: string;
+  provincia: string;
+  tecnicosFormados: number;
+  equiposAdheridos: number;
+}
+
+interface PactoFirma {
+  id: string;
+  familia: string;
+  equipo: string;
+  created_at: string;
+}
+
 interface DatabaseState {
+  club: ClubConfig;
   incidentes: Incidente[];
   testigos: Testigo[];
   evaluaciones: Evaluacion[];
+  capsulasCompletadas: string[];
+  pactos: PactoFirma[];
 }
+
+const VALID_CATEGORIAS = new Set(['racismo', 'machismo', 'drogas', 'violencia']);
+const VALID_MOMENTOS = new Set(['antes', 'durante', 'despues', 'redes']);
+const VALID_ESTADOS = new Set(['activo', 'cerrado']);
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DATA_DIR = path.resolve(__dirname, 'data');
 const DB_FILE = path.join(DATA_DIR, 'juegolimpio.json');
 
+const DEFAULT_CLUB: ClubConfig = {
+  nombre: 'Club Deportivo Esperanza',
+  delegado: 'María López',
+  delegadoTelefono: '600111222',
+  delegadoEmail: 'proteccion@clubesperanza.es',
+  campoNombre: 'Javier Ortiz',
+  campoTelefono: '600333444',
+  campoEmail: 'campo@clubesperanza.es',
+  provincia: 'Madrid',
+  tecnicosFormados: 18,
+  equiposAdheridos: 12,
+};
+
 const SEED_DATA: DatabaseState = {
+  club: { ...DEFAULT_CLUB },
   incidentes: [
     {
       id: 'INC-20261204-07',
@@ -74,6 +117,8 @@ const SEED_DATA: DatabaseState = {
       location: null,
       evidencia: null,
       estado: 'activo',
+      notasResolucion: null,
+      cerrado_at: null,
       created_at: '2026-12-04T11:30:00.000Z',
     },
     {
@@ -90,6 +135,8 @@ const SEED_DATA: DatabaseState = {
       location: null,
       evidencia: null,
       estado: 'cerrado',
+      notasResolucion: 'Actuación realizada con el club visitante y recordatorio del Pacto de Grada.',
+      cerrado_at: '2026-12-03T10:00:00.000Z',
       created_at: '2026-12-02T17:15:00.000Z',
     },
     {
@@ -106,6 +153,8 @@ const SEED_DATA: DatabaseState = {
       location: null,
       evidencia: null,
       estado: 'cerrado',
+      notasResolucion: 'Aviso a conserjería y refuerzo de señalización en accesos.',
+      cerrado_at: '2026-11-30T09:20:00.000Z',
       created_at: '2026-11-29T18:45:00.000Z',
     },
     {
@@ -122,6 +171,8 @@ const SEED_DATA: DatabaseState = {
       location: null,
       evidencia: null,
       estado: 'cerrado',
+      notasResolucion: 'Denuncia formalizada con el parte de instalación.',
+      cerrado_at: '2026-11-26T16:00:00.000Z',
       created_at: '2026-11-25T20:10:00.000Z',
     },
     {
@@ -138,6 +189,8 @@ const SEED_DATA: DatabaseState = {
       location: null,
       evidencia: null,
       estado: 'cerrado',
+      notasResolucion: 'Reunión mediada con familias y retirada del contenido.',
+      cerrado_at: '2026-11-21T18:30:00.000Z',
       created_at: '2026-11-20T19:00:00.000Z',
     },
   ],
@@ -172,22 +225,63 @@ const SEED_DATA: DatabaseState = {
       created_at: '2026-12-01T10:00:00.000Z',
     },
   ],
+  capsulasCompletadas: [],
+  pactos: [
+    {
+      id: 'PAC-001',
+      familia: 'Familia García Martín',
+      equipo: 'Alevín A',
+      created_at: '2026-11-15T17:00:00.000Z',
+    },
+    {
+      id: 'PAC-002',
+      familia: 'Familia Diallo Pérez',
+      equipo: 'Infantil B',
+      created_at: '2026-11-16T18:10:00.000Z',
+    },
+  ],
 };
+
+function sanitizeText(value: unknown, maxLength = 500, fallback = ''): string {
+  if (typeof value !== 'string') return fallback;
+  const cleaned = value.replace(/[\u0000-\u001F\u007F]/g, ' ').trim();
+  return cleaned ? cleaned.slice(0, maxLength) : fallback;
+}
+
+function sanitizeFilename(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const base = path.basename(value).replace(/[\u0000-\u001F\u007F]/g, '').trim();
+  return base ? base.slice(0, 140) : null;
+}
+
+function normalizeDb(parsed: Partial<DatabaseState>): DatabaseState {
+  return {
+    club: { ...DEFAULT_CLUB, ...(parsed.club || {}) },
+    incidentes: Array.isArray(parsed.incidentes) ? parsed.incidentes : structuredClone(SEED_DATA.incidentes),
+    testigos: Array.isArray(parsed.testigos) ? parsed.testigos : structuredClone(SEED_DATA.testigos),
+    evaluaciones: Array.isArray(parsed.evaluaciones) ? parsed.evaluaciones : structuredClone(SEED_DATA.evaluaciones),
+    capsulasCompletadas: Array.isArray(parsed.capsulasCompletadas) ? parsed.capsulasCompletadas : [],
+    pactos: Array.isArray(parsed.pactos) ? parsed.pactos : structuredClone(SEED_DATA.pactos),
+  };
+}
 
 function readDb(): DatabaseState {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
   if (!fs.existsSync(DB_FILE)) {
-    fs.writeFileSync(DB_FILE, JSON.stringify(SEED_DATA, null, 2), 'utf-8');
-    return structuredClone(SEED_DATA);
+    const initial = structuredClone(SEED_DATA);
+    writeDb(initial);
+    return initial;
   }
   try {
     const raw = fs.readFileSync(DB_FILE, 'utf-8');
-    return JSON.parse(raw) as DatabaseState;
+    const parsed = JSON.parse(raw) as Partial<DatabaseState>;
+    return normalizeDb(parsed);
   } catch {
-    fs.writeFileSync(DB_FILE, JSON.stringify(SEED_DATA, null, 2), 'utf-8');
-    return structuredClone(SEED_DATA);
+    const fallback = structuredClone(SEED_DATA);
+    writeDb(fallback);
+    return fallback;
   }
 }
 
@@ -195,23 +289,54 @@ function writeDb(state: DatabaseState): void {
   if (!fs.existsSync(DATA_DIR)) {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
-  fs.writeFileSync(DB_FILE, JSON.stringify(state, null, 2), 'utf-8');
+  const tempFile = `${DB_FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(tempFile, JSON.stringify(state, null, 2), 'utf-8');
+  fs.renameSync(tempFile, DB_FILE);
 }
 
-function generateCodigo(count: number): string {
+function nextSequence(ids: string[], prefixRegex: RegExp): number {
+  let max = 0;
+  for (const id of ids) {
+    const match = id.match(prefixRegex);
+    if (match && match[1]) {
+      const n = Number.parseInt(match[1], 10);
+      if (!Number.isNaN(n) && n > max) max = n;
+    }
+  }
+  return max + 1;
+}
+
+function generateCodigo(existing: Incidente[]): string {
   const now = new Date();
   const y = now.getFullYear();
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
-  const seq = String(count + 1).padStart(2, '0');
-  return `INC-${y}${m}${d}-${seq}`;
+  const prefix = `INC-${y}${m}${d}-`;
+  const todaySeq = nextSequence(
+    existing.map((i) => i.codigo).filter((c) => c.startsWith(prefix)),
+    /-(\d+)$/,
+  );
+  return `${prefix}${String(todaySeq).padStart(2, '0')}`;
 }
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '512kb' }));
 
-  // API Routes
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    next();
+  });
+
+  // Health probe for hosting platforms
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, service: 'juegolimpio', timestamp: new Date().toISOString() });
+  });
+
+  // Incidentes
   app.get('/api/incidentes', (_req, res) => {
     const db = readDb();
     res.json(db.incidentes);
@@ -219,32 +344,55 @@ async function startServer() {
 
   app.post('/api/incidentes', (req, res) => {
     const body = req.body ?? {};
-    const categoria = typeof body.categoria === 'string' && body.categoria.trim() ? body.categoria.trim() : 'racismo';
-    const tipo = typeof body.tipo === 'string' && body.tipo.trim() ? body.tipo.trim() : 'Otro';
-    const momento = typeof body.momento === 'string' && body.momento.trim() ? body.momento.trim() : 'durante';
+    const rawCat = sanitizeText(body.categoria, 30, 'racismo').toLowerCase();
+    const categoria = (VALID_CATEGORIAS.has(rawCat) ? rawCat : 'racismo') as Incidente['categoria'];
+    const rawMomento = sanitizeText(body.momento, 20, 'durante').toLowerCase();
+    const momento = (VALID_MOMENTOS.has(rawMomento) ? rawMomento : 'durante') as Incidente['momento'];
+
+    const tipo = sanitizeText(body.tipo, 160, 'Otro');
+    const instalacion = sanitizeText(body.instalacion, 160, 'Instalación no especificada');
+    const deporte = sanitizeText(body.deporte, 80, '') || null;
+    const detalle = sanitizeText(body.detalle, 2000, '');
+    const reportado_por = sanitizeText(body.reportado_por, 40, 'tecnico');
+    const zona = sanitizeText(body.zona, 60, 'Zona Centro');
+
+    let location: LocationStamp | null = null;
+    if (
+      body.location &&
+      typeof body.location.lat === 'number' &&
+      typeof body.location.lng === 'number' &&
+      Number.isFinite(body.location.lat) &&
+      Number.isFinite(body.location.lng) &&
+      body.location.lat >= -90 &&
+      body.location.lat <= 90 &&
+      body.location.lng >= -180 &&
+      body.location.lng <= 180
+    ) {
+      location = {
+        lat: Number(body.location.lat.toFixed(6)),
+        lng: Number(body.location.lng.toFixed(6)),
+        timestamp: sanitizeText(body.location.timestamp, 80, new Date().toLocaleString('es-ES')),
+      };
+    }
 
     const db = readDb();
-    const codigo = generateCodigo(db.incidentes.length);
+    const codigo = generateCodigo(db.incidentes);
     const nuevo: Incidente = {
       id: codigo,
       codigo,
       categoria,
-      instalacion: typeof body.instalacion === 'string' && body.instalacion.trim() ? body.instalacion.trim() : 'Instalación no especificada',
-      deporte: typeof body.deporte === 'string' && body.deporte.trim() ? body.deporte.trim() : null,
+      instalacion,
+      deporte,
       momento,
       tipo,
-      detalle: typeof body.detalle === 'string' ? body.detalle.trim() : '',
-      reportado_por: typeof body.reportado_por === 'string' ? body.reportado_por.trim() : 'tecnico',
-      zona: typeof body.zona === 'string' && body.zona.trim() ? body.zona.trim() : 'Zona Centro',
-      location: body.location && typeof body.location.lat === 'number' && typeof body.location.lng === 'number'
-        ? {
-            lat: body.location.lat,
-            lng: body.location.lng,
-            timestamp: String(body.location.timestamp || new Date().toLocaleString('es-ES')),
-          }
-        : null,
-      evidencia: typeof body.evidencia === 'string' && body.evidencia.trim() ? body.evidencia.trim() : null,
+      detalle,
+      reportado_por,
+      zona,
+      location,
+      evidencia: sanitizeFilename(body.evidencia),
       estado: 'activo',
+      notasResolucion: null,
+      cerrado_at: null,
       created_at: new Date().toISOString(),
     };
 
@@ -255,9 +403,8 @@ async function startServer() {
 
   app.get('/api/incidentes/:id', (req, res) => {
     const db = readDb();
-    const incidente = db.incidentes.find(
-      (i) => i.id === req.params.id || i.codigo === req.params.id,
-    );
+    const id = sanitizeText(req.params.id, 60);
+    const incidente = db.incidentes.find((i) => i.id === id || i.codigo === id);
     if (!incidente) {
       res.status(404).json({ error: 'Incidente no encontrado' });
       return;
@@ -266,24 +413,73 @@ async function startServer() {
     res.json({ ...incidente, testigos });
   });
 
-  app.post('/api/incidentes/:id/testigos', (req, res) => {
+  app.patch('/api/incidentes/:id', (req, res) => {
     const db = readDb();
-    const incidente = db.incidentes.find(
-      (i) => i.id === req.params.id || i.codigo === req.params.id,
-    );
+    const id = sanitizeText(req.params.id, 60);
+    const incidente = db.incidentes.find((i) => i.id === id || i.codigo === id);
     if (!incidente) {
       res.status(404).json({ error: 'Incidente no encontrado' });
       return;
     }
-    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
-    const role = typeof req.body?.role === 'string' ? req.body.role.trim() : 'Testigo';
+
+    const rawEstado = sanitizeText(req.body?.estado, 20);
+    if (rawEstado && !VALID_ESTADOS.has(rawEstado)) {
+      res.status(400).json({ error: 'Estado no válido' });
+      return;
+    }
+    if (rawEstado) {
+      incidente.estado = rawEstado as Incidente['estado'];
+      incidente.cerrado_at = rawEstado === 'cerrado' ? new Date().toISOString() : null;
+    }
+    if (typeof req.body?.notasResolucion === 'string') {
+      incidente.notasResolucion = sanitizeText(req.body.notasResolucion, 1000, '') || null;
+    }
+
+    writeDb(db);
+    const testigos = db.testigos.filter((t) => t.incidenteId === incidente.codigo);
+    res.json({ ...incidente, testigos });
+  });
+
+  // Safe tracking summary lookup by exact code (does not expose witness names or private evidence)
+  app.get('/api/seguimiento/:codigo', (req, res) => {
+    const db = readDb();
+    const codigo = sanitizeText(req.params.codigo, 60).toUpperCase();
+    const incidente = db.incidentes.find((i) => i.codigo.toUpperCase() === codigo);
+    if (!incidente) {
+      res.status(404).json({ error: 'No existe ningún expediente con ese código' });
+      return;
+    }
+    const testigosCount = db.testigos.filter((t) => t.incidenteId === incidente.codigo).length;
+    res.json({
+      codigo: incidente.codigo,
+      categoria: incidente.categoria,
+      estado: incidente.estado,
+      created_at: incidente.created_at,
+      cerrado_at: incidente.cerrado_at ?? null,
+      notasResolucion: incidente.notasResolucion ?? null,
+      testigosCount,
+    });
+  });
+
+  // Testigos
+  app.post('/api/incidentes/:id/testigos', (req, res) => {
+    const db = readDb();
+    const id = sanitizeText(req.params.id, 60);
+    const incidente = db.incidentes.find((i) => i.id === id || i.codigo === id);
+    if (!incidente) {
+      res.status(404).json({ error: 'Incidente no encontrado' });
+      return;
+    }
+    const name = sanitizeText(req.body?.name, 120);
+    const role = sanitizeText(req.body?.role, 80, 'Testigo');
     if (!name) {
       res.status(400).json({ error: 'El nombre del testigo es obligatorio' });
       return;
     }
 
+    const seq = nextSequence(db.testigos.map((t) => t.id), /^TES-(\d+)$/);
     const testigo: Testigo = {
-      id: `TES-${String(db.testigos.length + 1).padStart(3, '0')}`,
+      id: `TES-${String(seq).padStart(3, '0')}`,
       incidenteId: incidente.codigo,
       name,
       role,
@@ -298,7 +494,8 @@ async function startServer() {
 
   app.get('/api/testigos/:id', (req, res) => {
     const db = readDb();
-    const testigo = db.testigos.find((t) => t.id === req.params.id);
+    const id = sanitizeText(req.params.id, 40);
+    const testigo = db.testigos.find((t) => t.id === id);
     if (!testigo) {
       res.status(404).json({ error: 'Testigo no encontrado' });
       return;
@@ -308,12 +505,17 @@ async function startServer() {
 
   app.post('/api/testigos/:id/declaracion', (req, res) => {
     const db = readDb();
-    const testigo = db.testigos.find((t) => t.id === req.params.id);
+    const id = sanitizeText(req.params.id, 40);
+    const testigo = db.testigos.find((t) => t.id === id);
     if (!testigo) {
       res.status(404).json({ error: 'Testigo no encontrado' });
       return;
     }
-    const statement = typeof req.body?.statement === 'string' ? req.body.statement.trim() : '';
+    if (testigo.status === 'completado') {
+      res.status(409).json({ error: 'Esta declaración ya fue enviada anteriormente' });
+      return;
+    }
+    const statement = sanitizeText(req.body?.statement, 2000);
     if (!statement) {
       res.status(400).json({ error: 'La declaración no puede estar vacía' });
       return;
@@ -324,6 +526,7 @@ async function startServer() {
     res.json(testigo);
   });
 
+  // Evaluaciones
   app.post('/api/evaluaciones', (req, res) => {
     const body = req.body ?? {};
     const normativa = Number(body.normativa);
@@ -331,15 +534,16 @@ async function startServer() {
     const gradas = Number(body.gradas);
     const diversidad = Number(body.diversidad);
 
-    if ([normativa, formacion, gradas, diversidad].some((n) => Number.isNaN(n) || n < 0 || n > 3)) {
+    if ([normativa, formacion, gradas, diversidad].some((n) => !Number.isFinite(n) || n < 0 || n > 3)) {
       res.status(400).json({ error: 'Valores de evaluación no válidos' });
       return;
     }
 
     const pct = Math.round(((normativa + formacion + gradas + diversidad) / 12) * 100);
     const db = readDb();
+    const seq = nextSequence(db.evaluaciones.map((e) => e.id), /^EVAL-(\d+)$/);
     const evaluacion: Evaluacion = {
-      id: `EVAL-${String(db.evaluaciones.length + 1).padStart(3, '0')}`,
+      id: `EVAL-${String(seq).padStart(3, '0')}`,
       normativa,
       formacion,
       gradas,
@@ -358,24 +562,92 @@ async function startServer() {
     res.json(ultima);
   });
 
+  // Club & Configuración
   app.get('/api/club', (_req, res) => {
     const db = readDb();
     const ultima = db.evaluaciones.length > 0 ? db.evaluaciones[db.evaluaciones.length - 1] : null;
     const incidentesActivos = db.incidentes.filter((i) => i.estado === 'activo').length;
+    const pct = ultima ? ultima.pct : null;
     res.json({
-      nombre: 'Club Deportivo Esperanza',
-      delegado: 'María López',
+      ...db.club,
       incidentesActivos,
-      tecnicosFormados: 18,
-      maduezInclusiva: ultima ? ultima.pct : null,
-      equiposAdheridos: 12,
+      totalIncidentes: db.incidentes.length,
+      maduezInclusiva: pct,
+      madurezInclusiva: pct,
+      capsulasCompletadas: db.capsulasCompletadas,
+      pactosFirmados: db.pactos.length,
     });
   });
 
+  app.patch('/api/club', (req, res) => {
+    const db = readDb();
+    const body = req.body ?? {};
+    if (typeof body.nombre === 'string') db.club.nombre = sanitizeText(body.nombre, 140, db.club.nombre);
+    if (typeof body.delegado === 'string') db.club.delegado = sanitizeText(body.delegado, 120, db.club.delegado);
+    if (typeof body.delegadoTelefono === 'string') db.club.delegadoTelefono = sanitizeText(body.delegadoTelefono, 30, db.club.delegadoTelefono);
+    if (typeof body.delegadoEmail === 'string') db.club.delegadoEmail = sanitizeText(body.delegadoEmail, 120, db.club.delegadoEmail);
+    if (typeof body.campoNombre === 'string') db.club.campoNombre = sanitizeText(body.campoNombre, 120, db.club.campoNombre);
+    if (typeof body.campoTelefono === 'string') db.club.campoTelefono = sanitizeText(body.campoTelefono, 30, db.club.campoTelefono);
+    if (typeof body.campoEmail === 'string') db.club.campoEmail = sanitizeText(body.campoEmail, 120, db.club.campoEmail);
+    if (typeof body.provincia === 'string') db.club.provincia = sanitizeText(body.provincia, 60, db.club.provincia);
+    if (typeof body.tecnicosFormados === 'number' && Number.isFinite(body.tecnicosFormados) && body.tecnicosFormados >= 0) {
+      db.club.tecnicosFormados = Math.min(9999, Math.round(body.tecnicosFormados));
+    }
+    if (typeof body.equiposAdheridos === 'number' && Number.isFinite(body.equiposAdheridos) && body.equiposAdheridos >= 0) {
+      db.club.equiposAdheridos = Math.min(999, Math.round(body.equiposAdheridos));
+    }
+
+    writeDb(db);
+    res.json(db.club);
+  });
+
+  // Cápsulas formativas
+  app.get('/api/capsulas', (_req, res) => {
+    const db = readDb();
+    res.json({ completadas: db.capsulasCompletadas, totalTemporada: 4 });
+  });
+
+  app.post('/api/capsulas/completar', (req, res) => {
+    const id = sanitizeText(req.body?.id, 80, 'pacto-grada');
+    const db = readDb();
+    if (!db.capsulasCompletadas.includes(id)) {
+      db.capsulasCompletadas.push(id);
+      writeDb(db);
+    }
+    res.json({ completadas: db.capsulasCompletadas, totalTemporada: 4 });
+  });
+
+  // Pacto de convivencia
+  app.get('/api/pactos', (_req, res) => {
+    const db = readDb();
+    res.json({ total: db.pactos.length, recientes: db.pactos.slice(0, 10) });
+  });
+
+  app.post('/api/pactos', (req, res) => {
+    const familia = sanitizeText(req.body?.familia, 120);
+    const equipo = sanitizeText(req.body?.equipo, 80, 'General');
+    if (!familia) {
+      res.status(400).json({ error: 'Indica el nombre o apellidos de la familia/deportista' });
+      return;
+    }
+    const db = readDb();
+    const seq = nextSequence(db.pactos.map((p) => p.id), /^PAC-(\d+)$/);
+    const firma: PactoFirma = {
+      id: `PAC-${String(seq).padStart(3, '0')}`,
+      familia,
+      equipo,
+      created_at: new Date().toISOString(),
+    };
+    db.pactos.unshift(firma);
+    writeDb(db);
+    res.status(201).json({ firma, total: db.pactos.length });
+  });
+
+  // Observatorio
   app.get('/api/observatorio', (_req, res) => {
     const db = readDb();
     const zonas = ['Zona Norte', 'Zona Centro', 'Zona Sur', 'Zona Este'];
-    const categorias = ['racismo', 'machismo', 'drogas', 'violencia'];
+    const categorias: Array<Incidente['categoria']> = ['racismo', 'machismo', 'drogas', 'violencia'];
 
     const porZona = zonas.map((zona) => ({
       zona,
@@ -396,12 +668,17 @@ async function startServer() {
 
     res.json({
       totalClubes: 42,
-      tecnicosFormados: 318,
+      tecnicosFormados: 318 + Math.max(0, db.club.tecnicosFormados - 18),
       protocolosActivados: db.incidentes.length,
       pctGradaAdulta,
       porZona,
       porCategoria,
     });
+  });
+
+  // Return JSON 404 for unknown API paths
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Endpoint no encontrado' });
   });
 
   if (process.env.NODE_ENV !== 'production') {
@@ -413,11 +690,17 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
+    app.use(express.static(distDir, { maxAge: '1h' }));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
+
+  // Global error handler
+  app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    console.error('Unhandled server error:', err);
+    res.status(500).json({ error: 'Error interno del servidor' });
+  });
 
   const PORT = Number(process.env.PORT || 3000);
   app.listen(PORT, '0.0.0.0', () => {

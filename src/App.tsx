@@ -19,6 +19,8 @@ import ReportarArbitro from './pages/ReportarArbitro';
 import Contactos from './pages/Contactos';
 import ModoAficionado from './pages/ModoAficionado';
 import Compartir from './pages/Compartir';
+import Seguimiento from './pages/Seguimiento';
+import NotFound from './pages/NotFound';
 
 export default function App() {
   return (
@@ -44,6 +46,8 @@ export default function App() {
           <Route path="/contactos" element={<Contactos />} />
           <Route path="/aficionado" element={<ModoAficionado />} />
           <Route path="/compartir" element={<Compartir />} />
+          <Route path="/seguimiento" element={<Seguimiento />} />
+          <Route path="*" element={<NotFound />} />
         </Routes>
       </HashRouter>
     </AppProvider>

@@ -23,78 +23,87 @@ export default function Legal() {
 
   return (
     <Page title="Marco legal" back>
-      <div className="chip">PROTOCOLO OFICIAL</div>
+      <div className="kicker">Protocolo oficial</div>
       <h1 className="page-title">Protocolo de Actuación Integrado</h1>
       <p className="page-desc">
         Texto normativo que el club o centro educativo aprueba y vincula al uso de la aplicación.
       </p>
 
-      <div className="banner" style={{ background: 'var(--warning-light)', color: '#7a5a06' }}>
-        <AlertTriangle size={16} />
-        Contenido orientativo generado como propuesta de producto. Antes de aprobarlo o vincularlo
-        formalmente a la actividad de un club/centro, debe ser revisado y validado por una asesoría
-        jurídica especializada en protección de menores y derecho deportivo.
+      <div className="banner privacy">
+        <AlertTriangle size={16} aria-hidden="true" />
+        <span>
+          Contenido orientativo generado como marco de referencia. Antes de aprobarlo o vincularlo
+          formalmente a la actividad de un club/centro, debe ser revisado y validado por una asesoría
+          jurídica especializada en protección de menores y derecho deportivo.
+        </span>
       </div>
 
-      <div className="card">
-        <div className="card-title"><Gavel size={18} /> Artículo 1. Objeto y ámbito</div>
-        <div className="card-sub">
-          Regula la prevención, detección, interrupción y gestión de incidentes racistas, xenófobos,
-          machistas, de consumo de sustancias, robo o violencia en entrenamientos, competiciones y
-          desplazamientos organizados por la Entidad, incluyendo deportistas, personal técnico,
-          arbitral y público asistente.
+      <div className="desktop-grid-2" style={{ marginBottom: 14 }}>
+        <div className="card" style={{ marginBottom: 0 }}>
+          <div className="card-title"><Gavel size={18} aria-hidden="true" /> Artículo 1. Objeto y ámbito</div>
+          <div className="card-sub">
+            Regula la prevención, detección, interrupción y gestión de incidentes racistas, xenófobos,
+            machistas, de consumo de sustancias, robo o violencia en entrenamientos, competiciones y
+            desplazamientos organizados por la Entidad, incluyendo deportistas, personal técnico,
+            arbitral y público asistente.
+          </div>
+        </div>
+
+        <div className="card" style={{ marginBottom: 0 }}>
+          <div className="card-title"><ShieldCheck size={18} aria-hidden="true" /> Artículo 2. Canal digital habilitado</div>
+          <div className="card-sub">
+            La Entidad designa esta aplicación como su <strong>Canal Seguro y Confidencial de
+            Comunicación</strong>, conforme al art. 48 de la LOPIVI (Ley Orgánica 8/2021), con acceso
+            directo para menores, familias, personal técnico y espectadores.
+          </div>
         </div>
       </div>
 
-      <div className="card">
-        <div className="card-title"><ShieldCheck size={18} /> Artículo 2. Canal digital habilitado</div>
-        <div className="card-sub">
-          La Entidad designa esta aplicación como su <strong>Canal Seguro y Confidencial de
-          Comunicación</strong>, conforme al art. 48 de la LOPIVI (Ley Orgánica 8/2021), con acceso
-          directo para menores, familias, personal técnico y espectadores.
-        </div>
-      </div>
-
-      <a className="card" onClick={() => navigate('/modo-encuentro')}>
+      <button type="button" className="card" onClick={() => navigate('/modo-encuentro')}>
         <div className="card-title">
-          <Users2 size={18} /> Artículo 3. Protocolo de interrupción en vivo
-          <ChevronRight size={16} style={{ marginLeft: 'auto' }} />
+          <Users2 size={18} aria-hidden="true" /> Artículo 3. Protocolo de interrupción en vivo
+          <ChevronRight size={16} style={{ marginLeft: 'auto' }} aria-hidden="true" />
         </div>
         <div className="card-sub">
           Estándar Ley Vinícius / Ley 19/2007, en 4 fases asistidas por la app. Ver Modo Encuentro.
         </div>
-      </a>
+      </button>
 
-      <a className="card" onClick={() => navigate('/legal/datos')}>
+      <button type="button" className="card" onClick={() => navigate('/legal/datos')}>
         <div className="card-title">
-          <FileLock2 size={18} /> Cláusula de protección de datos
-          <ChevronRight size={16} style={{ marginLeft: 'auto' }} />
+          <FileLock2 size={18} aria-hidden="true" /> Cláusula de protección de datos
+          <ChevronRight size={16} style={{ marginLeft: 'auto' }} aria-hidden="true" />
         </div>
         <div className="card-sub">RGPD y LOPDGDD — tratamiento de alertas y garantías para menores.</div>
-      </a>
+      </button>
 
-      <a className="card" onClick={() => navigate('/legal/pacto')}>
+      <button type="button" className="card" onClick={() => navigate('/legal/pacto')}>
         <div className="card-title">
-          <Users2 size={18} /> Pacto de convivencia de grada
-          <ChevronRight size={16} style={{ marginLeft: 'auto' }} />
+          <Users2 size={18} aria-hidden="true" /> Pacto de convivencia de grada
+          <ChevronRight size={16} style={{ marginLeft: 'auto' }} aria-hidden="true" />
         </div>
         <div className="card-sub">Cláusula de adhesión de familias y deportistas al inicio de temporada.</div>
-      </a>
+      </button>
 
-      <button className="btn secondary" onClick={() => navigate('/certificado')} style={{ marginBottom: 20 }}>
+      <button type="button" className="btn secondary" onClick={() => navigate('/certificado')} style={{ marginBottom: 20 }}>
         Ver certificado de diligencia debida
       </button>
 
-      <div className="section-label"><ScrollText size={14} style={{ verticalAlign: 'middle' }} /> Normativa aplicable completa</div>
-      {NORMATIVA.map((n) => (
-        <div className="card" key={n.ley}>
-          <div className="card-title" style={{ fontSize: 14 }}>{n.ley}</div>
-          <div className="card-sub">{n.desc}</div>
-        </div>
-      ))}
-      <p style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-        La entidad puede añadir normativa autonómica propia (ej. leyes de convivencia escolar o
-        decretos de deporte de su comunidad autónoma) desde el panel de administración del club/centro.
+      <div className="section-label">
+        <ScrollText size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} aria-hidden="true" />
+        Normativa aplicable completa
+      </div>
+      <div className="desktop-grid-2">
+        {NORMATIVA.map((n) => (
+          <div className="card" key={n.ley} style={{ marginBottom: 0 }}>
+            <div className="card-title" style={{ fontSize: 14.5 }}>{n.ley}</div>
+            <div className="card-sub">{n.desc}</div>
+          </div>
+        ))}
+      </div>
+      <p style={{ fontSize: 12.5, color: 'var(--text-muted)', marginTop: 14 }}>
+        La entidad puede complementar este protocolo con normativa autonómica de convivencia escolar
+        o decretos de deporte de su comunidad autónoma.
       </p>
     </Page>
   );

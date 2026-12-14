@@ -1,12 +1,28 @@
 import { useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Paperclip, CheckCircle2, Smartphone, PhoneCall, Pill, Megaphone, Scale, Siren } from 'lucide-react';
+import {
+  Lock,
+  Paperclip,
+  CheckCircle2,
+  Smartphone,
+  PhoneCall,
+  Pill,
+  Megaphone,
+  Scale,
+  Siren,
+  Copy,
+  Check,
+  X,
+  Search,
+  Home,
+} from 'lucide-react';
 import { Page } from '../components/Shell';
 import { GpsCapture } from '../components/GpsCapture';
 import { api } from '../api';
 import { useAppContext } from '../AppContext';
 
 const STEPS = ['Categoría', 'Instalación', 'Deporte', 'Momento', 'Incidente', 'Evidencia'];
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
 
 const CATEGORIAS = [
   { id: 'racismo', label: 'Racismo o discriminación', icon: Megaphone },
@@ -57,20 +73,20 @@ const TIPOS = {
 const EMERGENCY_BANNER = {
   machismo: (
     <>
-      Si estás en peligro inmediato llama al <strong>&nbsp;112&nbsp;</strong>. Para atención
+      Si estás en peligro inmediato llama al <strong>112</strong>. Para atención
       especializada y confidencial a víctimas de violencia de género, llama al{' '}
-      <strong>&nbsp;016&nbsp;</strong> (gratuito, no deja rastro en la factura).
+      <strong>016</strong> (gratuito, no deja rastro en la factura).
     </>
   ),
   drogas: (
     <>
       Si hay riesgo vital o necesitas asistencia médica inmediata, llama al{' '}
-      <strong>&nbsp;112&nbsp;</strong> antes de continuar con el reporte.
+      <strong>112</strong> antes de continuar con el reporte.
     </>
   ),
   violencia: (
     <>
-      Si la agresión está en curso o hay riesgo inmediato, llama al <strong>&nbsp;112&nbsp;</strong>.
+      Si la agresión está en curso o hay riesgo inmediato, llama al <strong>112</strong>.
       Para un robo ya consumado, interpón además denuncia en comisaría o en la sede electrónica de
       Policía Nacional/Guardia Civil para iniciar la vía penal.
     </>
@@ -91,13 +107,16 @@ export default function ReportarAdulto() {
   const [step, setStep] = useState(0);
   const [data, setData] = useState({ categoria: '', instalacion: '', deporte: '', momento: '', tipo: '', detalle: '', location: null });
   const [attachedName, setAttachedName] = useState('');
+  const [fileError, setFileError] = useState('');
   const [sent, setSent] = useState(false);
   const [codigo, setCodigo] = useState(null);
+  const [copied, setCopied] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState(null);
 
   const update = (key, val) => setData((d) => ({ ...d, [key]: val }));
   const next = () => setStep((s) => Math.min(s + 1, STEPS.length - 1));
+  const prev = () => setStep((s) => Math.max(s - 1, 0));
   const isDigital = data.momento === 'redes';
   const isSensitive = ['drogas', 'machismo', 'violencia'].includes(data.categoria);
 
@@ -108,11 +127,11 @@ export default function ReportarAdulto() {
       const zonaPorDeporte = { Fútbol: 'Zona Norte', Baloncesto: 'Zona Centro', Balonmano: 'Zona Sur', Voleibol: 'Zona Este' };
       const res = await api.crearIncidente({
         categoria: data.categoria,
-        instalacion: data.instalacion,
+        instalacion: data.instalacion.trim(),
         deporte: data.deporte,
         momento: data.momento,
         tipo: data.tipo,
-        detalle: data.detalle,
+        detalle: data.detalle.trim(),
         reportado_por: role,
         zona: zonaPorDeporte[data.deporte] || 'Zona Centro',
         location: data.location,
@@ -120,35 +139,75 @@ export default function ReportarAdulto() {
       });
       setCodigo(res.codigo);
       setSent(true);
-    } catch {
-      setError('No se ha podido enviar el reporte. Inténtalo de nuevo.');
+    } catch (err) {
+      setError(err?.message || 'No se ha podido enviar el reporte. Inténtalo de nuevo.');
     } finally {
       setSending(false);
     }
   };
 
+  const copyCode = async () => {
+    if (!codigo) return;
+    try {
+      await navigator.clipboard.writeText(codigo);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
   if (sent) {
     return (
-      <Page title="Reportar incidente" back>
+      <Page title="Reportar incidente" back narrow>
         <div className="banner success">
-          <CheckCircle2 size={18} />
-          Incidente registrado correctamente. Trazabilidad garantizada.
+          <CheckCircle2 size={18} aria-hidden="true" />
+          <span>Incidente registrado correctamente. Trazabilidad garantizada.</span>
         </div>
-        <p style={{ fontSize: 14 }}>{CONFIRM_TEXT[data.categoria] || CONFIRM_TEXT.racismo}</p>
+        <p style={{ fontSize: 14.5 }}>{CONFIRM_TEXT[data.categoria] || CONFIRM_TEXT.racismo}</p>
         {data.location && (
           <div className="banner info">
-            Sello de tiempo y geolocalización adjunto: {data.location.lat.toFixed(5)}, {data.location.lng.toFixed(5)} — {data.location.timestamp}
+            Sello de tiempo y geolocalización adjunto: {data.location.lat.toFixed(5)}, {data.location.lng.toFixed(5)} · {data.location.timestamp}
           </div>
         )}
-        <div className="banner info">Código de seguimiento: {codigo}</div>
+        <div className="card" style={{ border: '1.5px solid var(--primary)' }}>
+          <div className="card-sub">Código de seguimiento confidencial</div>
+          <div className="card-title tabular-nums" style={{ fontSize: 20, marginBottom: 12 }}>
+            {codigo}
+          </div>
+          <div className="btn-row">
+            <button type="button" className="btn secondary" onClick={copyCode}>
+              {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+              {copied ? 'Copiado' : 'Copiar código'}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => navigate(`/seguimiento?codigo=${encodeURIComponent(codigo || '')}`)}
+            >
+              <Search size={16} aria-hidden="true" /> Ver estado
+            </button>
+          </div>
+        </div>
+        <div className="btn-row">
+          <button type="button" className="btn secondary" onClick={() => navigate('/apoyo')}>
+            Apoyo emocional
+          </button>
+          <button type="button" className="btn secondary" onClick={() => navigate('/')}>
+            <Home size={16} aria-hidden="true" /> Inicio
+          </button>
+        </div>
       </Page>
     );
   }
 
   return (
-    <Page title="Reportar incidente" back>
+    <Page title="Reportar incidente" back narrow>
+      <div className="kicker tabular-nums">
+        Paso {step + 1} de {STEPS.length}
+      </div>
       <h1 className="page-title">{STEPS[step]}</h1>
-      <div className="step-indicator">
+      <div className="step-indicator" aria-hidden="true">
         {STEPS.map((_, i) => (
           <div key={i} className={`step-dot ${i <= step ? 'done' : ''}`} />
         ))}
@@ -161,26 +220,44 @@ export default function ReportarAdulto() {
             {CATEGORIAS.map((c) => {
               const Icon = c.icon;
               return (
-                <button key={c.id} className={data.categoria === c.id ? 'selected' : ''} onClick={() => update('categoria', c.id)}>
-                  <Icon size={14} style={{ marginRight: 6, verticalAlign: 'middle' }} />{c.label}
+                <button
+                  type="button"
+                  key={c.id}
+                  className={data.categoria === c.id ? 'selected' : ''}
+                  onClick={() => update('categoria', c.id)}
+                >
+                  <Icon size={15} style={{ marginRight: 8, verticalAlign: 'middle' }} aria-hidden="true" />
+                  {c.label}
                 </button>
               );
             })}
           </div>
-          <button className="btn" disabled={!data.categoria} onClick={next}>Continuar</button>
+          <button type="button" className="btn" disabled={!data.categoria} onClick={next}>
+            Continuar
+          </button>
         </>
       )}
 
       {step === 1 && (
         <>
-          <label className="field-label">Nombre de la instalación o centro</label>
+          <label htmlFor="instalacion-input" className="field-label">
+            Nombre de la instalación o centro
+          </label>
           <input
+            id="instalacion-input"
             type="text"
             placeholder="Ej: Polideportivo Municipal / CEIP Las Flores"
             value={data.instalacion}
             onChange={(e) => update('instalacion', e.target.value)}
           />
-          <button className="btn" disabled={!data.instalacion} onClick={next}>Continuar</button>
+          <div className="btn-row">
+            <button type="button" className="btn secondary btn-back-step" onClick={prev}>
+              Atrás
+            </button>
+            <button type="button" className="btn" disabled={!data.instalacion.trim()} onClick={next}>
+              Continuar
+            </button>
+          </div>
         </>
       )}
 
@@ -189,12 +266,24 @@ export default function ReportarAdulto() {
           <label className="field-label">Deporte</label>
           <div className="option-list">
             {DEPORTES.map((d) => (
-              <button key={d} className={data.deporte === d ? 'selected' : ''} onClick={() => update('deporte', d)}>
+              <button
+                type="button"
+                key={d}
+                className={data.deporte === d ? 'selected' : ''}
+                onClick={() => update('deporte', d)}
+              >
                 {d}
               </button>
             ))}
           </div>
-          <button className="btn" disabled={!data.deporte} onClick={next}>Continuar</button>
+          <div className="btn-row">
+            <button type="button" className="btn secondary btn-back-step" onClick={prev}>
+              Atrás
+            </button>
+            <button type="button" className="btn" disabled={!data.deporte} onClick={next}>
+              Continuar
+            </button>
+          </div>
         </>
       )}
 
@@ -203,39 +292,66 @@ export default function ReportarAdulto() {
           <label className="field-label">¿Cuándo ocurrió?</label>
           <div className="option-list">
             {MOMENTOS.map((m) => (
-              <button key={m.id} className={data.momento === m.id ? 'selected' : ''} onClick={() => update('momento', m.id)}>
+              <button
+                type="button"
+                key={m.id}
+                className={data.momento === m.id ? 'selected' : ''}
+                onClick={() => update('momento', m.id)}
+              >
                 {m.label}
               </button>
             ))}
           </div>
-          <button className="btn" disabled={!data.momento} onClick={next}>Continuar</button>
+          <div className="btn-row">
+            <button type="button" className="btn secondary btn-back-step" onClick={prev}>
+              Atrás
+            </button>
+            <button type="button" className="btn" disabled={!data.momento} onClick={next}>
+              Continuar
+            </button>
+          </div>
         </>
       )}
 
       {step === 4 && (
         <>
           {EMERGENCY_BANNER[data.categoria] && (
-            <div className="banner" style={{ background: 'var(--danger-light)', color: '#8a3a3a' }}>
-              <PhoneCall size={16} />
+            <div className="banner danger">
+              <PhoneCall size={16} aria-hidden="true" />
               <span>{EMERGENCY_BANNER[data.categoria]}</span>
             </div>
           )}
           <label className="field-label">Tipo de incidente</label>
           <div className="option-list">
             {TIPOS[data.categoria || 'racismo'].map((t) => (
-              <button key={t} className={data.tipo === t ? 'selected' : ''} onClick={() => update('tipo', t)}>
+              <button
+                type="button"
+                key={t}
+                className={data.tipo === t ? 'selected' : ''}
+                onClick={() => update('tipo', t)}
+              >
                 {t}
               </button>
             ))}
           </div>
-          <label className="field-label">Descripción objetiva de los hechos</label>
+          <label htmlFor="detalle-incidente" className="field-label">
+            Descripción objetiva de los hechos
+          </label>
           <textarea
+            id="detalle-incidente"
             rows={4}
             placeholder="Describe lo ocurrido con hechos literales, sin juicios de valor."
             value={data.detalle}
             onChange={(e) => update('detalle', e.target.value)}
           />
-          <button className="btn" disabled={!data.tipo} onClick={next}>Continuar</button>
+          <div className="btn-row">
+            <button type="button" className="btn secondary btn-back-step" onClick={prev}>
+              Atrás
+            </button>
+            <button type="button" className="btn" disabled={!data.tipo} onClick={next}>
+              Continuar
+            </button>
+          </div>
         </>
       )}
 
@@ -243,16 +359,20 @@ export default function ReportarAdulto() {
         <>
           {isDigital ? (
             <div className="banner info">
-              <Smartphone size={16} />
-              No compartas ni viralices el contenido ofensivo. Adjunta solo la captura con la URL,
-              el perfil y la fecha/hora visibles; repórtalo también en la propia plataforma.
+              <Smartphone size={16} aria-hidden="true" />
+              <span>
+                No compartas ni viralices el contenido ofensivo. Adjunta solo la captura con la URL,
+                el perfil y la fecha/hora visibles; repórtalo también en la propia plataforma.
+              </span>
             </div>
           ) : (
             <div className="banner privacy">
-              <Lock size={16} />
-              Protocolo de privacidad reforzada: queda bloqueada la subida de fotos o vídeos donde
-              aparezcan rostros de menores. Las pruebas se cifran y solo son accesibles para el
-              Delegado/a de Protección del Menor{isSensitive ? ' y las autoridades competentes' : ''}.
+              <Lock size={16} aria-hidden="true" />
+              <span>
+                Protocolo de privacidad reforzada: queda bloqueada la subida de fotos o vídeos donde
+                aparezcan rostros de menores. Solo se registra la referencia de la prueba para el
+                Delegado/a de Protección del Menor{isSensitive ? ' y las autoridades competentes' : ''}.
+              </span>
             </div>
           )}
           <input
@@ -262,33 +382,71 @@ export default function ReportarAdulto() {
             style={{ display: 'none' }}
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) setAttachedName(file.name);
+              setFileError('');
+              if (!file) return;
+              if (file.size > MAX_FILE_BYTES) {
+                setFileError('El archivo supera los 10 MB permitidos.');
+                return;
+              }
+              setAttachedName(file.name);
             }}
           />
-          <button
-            type="button"
-            className="btn secondary"
-            style={{ marginBottom: 14 }}
-            onClick={() => fileRef.current?.click()}
-          >
-            <Paperclip size={16} />
-            {attachedName
-              ? `Evidencia adjunta: ${attachedName}`
-              : isDigital
-                ? 'Adjuntar captura de pantalla'
-                : 'Adjuntar evidencia (sin rostros de menores)'}
-          </button>
+          <div style={{ display: 'flex', gap: 8, marginBottom: 14 }}>
+            <button
+              type="button"
+              className="btn secondary"
+              onClick={() => fileRef.current?.click()}
+            >
+              <Paperclip size={16} aria-hidden="true" />
+              {attachedName
+                ? `Evidencia: ${attachedName}`
+                : isDigital
+                  ? 'Adjuntar captura de pantalla'
+                  : 'Adjuntar evidencia (sin rostros de menores)'}
+            </button>
+            {attachedName && (
+              <button
+                type="button"
+                className="btn secondary btn-back-step"
+                aria-label="Quitar archivo adjunto"
+                onClick={() => {
+                  setAttachedName('');
+                  if (fileRef.current) fileRef.current.value = '';
+                }}
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+          {fileError && <div className="banner privacy">{fileError}</div>}
           <GpsCapture onCapture={(loc) => update('location', loc)} />
-          <p style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>
+          <p style={{ fontSize: 12.5, color: 'var(--text-muted)', textAlign: 'center', marginBottom: 14 }}>
             Al enviar aceptas el tratamiento de tus datos conforme a la{' '}
-            <span style={{ color: 'var(--primary)', fontWeight: 700, cursor: 'pointer' }} onClick={() => navigate('/legal/datos')}>
+            <button
+              type="button"
+              style={{
+                background: 'none',
+                border: 'none',
+                padding: 0,
+                color: 'var(--primary)',
+                fontWeight: 700,
+                cursor: 'pointer',
+                textDecoration: 'underline',
+              }}
+              onClick={() => navigate('/legal/datos')}
+            >
               cláusula de protección de datos (RGPD/LOPIVI)
-            </span>.
+            </button>.
           </p>
-          {error && <div className="banner privacy">{error}</div>}
-          <button className="btn" disabled={sending} onClick={enviar}>
-            {sending ? 'Enviando…' : 'Enviar incidente'}
-          </button>
+          {error && <div className="banner danger" role="alert">{error}</div>}
+          <div className="btn-row">
+            <button type="button" className="btn secondary btn-back-step" disabled={sending} onClick={prev}>
+              Atrás
+            </button>
+            <button type="button" className="btn" disabled={sending} onClick={enviar}>
+              {sending ? 'Enviando…' : 'Enviar incidente'}
+            </button>
+          </div>
         </>
       )}
     </Page>
